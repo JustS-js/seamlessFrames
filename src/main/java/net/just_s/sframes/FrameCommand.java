@@ -1,12 +1,12 @@
 package net.just_s.sframes;
 
 import com.mojang.brigadier.CommandDispatcher;
-import com.mojang.brigadier.arguments.BoolArgumentType;
-import com.mojang.brigadier.arguments.IntegerArgumentType;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandBuildContext;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import net.minecraft.commands.arguments.BooleanArgument;
+import net.minecraft.commands.arguments.IntegerArgument;
 import net.minecraft.commands.arguments.TeamColorArgument;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
@@ -49,8 +49,8 @@ public class FrameCommand {
                                                 (context) -> executeShow(context.getSource(), "radius", SFramesMod.CONFIG.getData().radiusOfGlowing())
                                         ).
                                         then(
-                                                Commands.argument("value", IntegerArgumentType.integer(-1, 128)).executes(
-                                                (context) -> executeRadius(context.getSource(), IntegerArgumentType.getInteger(context, "value")))
+                                                Commands.argument("value", IntegerArgument.integer(-1, 128)).executes(
+                                                (context) -> executeRadius(context.getSource(), IntegerArgument.getInteger(context, "value")))
                                 )
                         ).
                         then(
@@ -59,8 +59,8 @@ public class FrameCommand {
                                                 (context) -> executeShow(context.getSource(), "doShearsBreak", SFramesMod.CONFIG.getData().doShearsBreak())
                                         ).
                                         then(
-                                                Commands.argument("value", BoolArgumentType.bool()).executes(
-                                                (context) -> executeDoShearsBreak(context.getSource(), BoolArgumentType.getBool(context, "value")))
+                                                Commands.argument("value", BooleanArgument.bool()).executes(
+                                                (context) -> executeDoShearsBreak(context.getSource(), BooleanArgument.getBool(context, "value")))
                                 )
                         ).
                         then(
@@ -69,8 +69,8 @@ public class FrameCommand {
                                                 (context) -> executeShow(context.getSource(), "doLeatherFix", SFramesMod.CONFIG.getData().fixWithLeather())
                                         ).
                                         then(
-                                                Commands.argument("value", BoolArgumentType.bool()).executes(
-                                                (context) -> executeDoLeatherFix(context.getSource(), BoolArgumentType.getBool(context, "value")))
+                                                Commands.argument("value", BooleanArgument.bool()).executes(
+                                                (context) -> executeDoLeatherFix(context.getSource(), BooleanArgument.getBool(context, "value")))
                                 )
                         ).
                         then(
@@ -79,8 +79,8 @@ public class FrameCommand {
                                                 (context) -> executeShow(context.getSource(), "clientSideGlowing", SFramesMod.CONFIG.getData().clientSideGlowing())
                                         ).
                                         then(
-                                                Commands.argument("value", BoolArgumentType.bool()).executes(
-                                                (context) -> executeClientSideGlowing(context.getSource(), BoolArgumentType.getBool(context, "value")))
+                                                Commands.argument("value", BooleanArgument.bool()).executes(
+                                                (context) -> executeClientSideGlowing(context.getSource(), BooleanArgument.getBool(context, "value")))
                                 )
                         )
         );
