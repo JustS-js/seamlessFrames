@@ -6,11 +6,9 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonParser;
 import com.mojang.serialization.JsonOps;
 import net.fabricmc.loader.api.FabricLoader;
-import net.minecraft.util.Formatting;
+import net.minecraft.world.scores.TeamColor;
 
 import java.io.*;
-import java.util.Map;
-import java.util.UUID;
 
 public class Config {
     private final File configFile = FabricLoader.getInstance().getConfigDir().resolve("SeamlessFrames.json").toFile();
@@ -21,7 +19,7 @@ public class Config {
         return data;
     }
 
-    public void setData( Formatting baseColor,
+    public void setData( TeamColor baseColor,
                          int radiusOfGlowing,
                          boolean clientSideGlowing,
                          boolean doShearsBreak,

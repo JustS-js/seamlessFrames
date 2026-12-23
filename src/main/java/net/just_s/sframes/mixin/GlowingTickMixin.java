@@ -2,9 +2,9 @@ package net.just_s.sframes.mixin;
 
 import net.just_s.sframes.ItemFrameScheduledPacketAccess;
 import net.just_s.sframes.SFramesMod;
-import net.minecraft.entity.decoration.BlockAttachedEntity;
-import net.minecraft.entity.decoration.ItemFrameEntity;
-import net.minecraft.server.network.ServerPlayerEntity;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.decoration.BlockAttachedEntity;
+import net.minecraft.world.entity.decoration.ItemFrame;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -25,7 +25,7 @@ public abstract class GlowingTickMixin implements ItemFrameScheduledPacketAccess
     private int tickScheduledLeft = 0;
 
     @Unique
-    private Set<ServerPlayerEntity> playersNearby = new HashSet<>();
+    private Set<ServerPlayer> playersNearby = new HashSet<>();
 
     @Override
     public void sframes$shedulePacket() {
@@ -42,7 +42,7 @@ public abstract class GlowingTickMixin implements ItemFrameScheduledPacketAccess
         this.tickScheduledLeft--;
 
         if (this.tickScheduledLeft == 0) {
-            ItemFrameEntity frame = (ItemFrameEntity) (Object) this;
+            ItemFrame frame = (ItemFrame) (Object) this;
             SFramesMod.sendPackets(
                     SFramesMod.getPlayersNearby(frame),
                     generateGlowPacket(frame, SFramesMod.shouldGlow(frame))
@@ -53,8 +53,8 @@ public abstract class GlowingTickMixin implements ItemFrameScheduledPacketAccess
     @Inject(at = @At("TAIL"), method = "tick")
     private void sframes$glowingTick(CallbackInfo ci) {
         BlockAttachedEntity frame = (BlockAttachedEntity) (Object) this;
-        if (frame.getEntityWorld().isClient()) return;
-        if (!(frame instanceof ItemFrameEntity && SFramesMod.shouldGlow((ItemFrameEntity) frame))) return;
+        if (frame.level().isClientSide()) return;
+        if (!(frame instanceof ItemFrame && SFramesMod.shouldGlow((ItemFrame) frame))) return;
 
         this.tickScheduled();
 
@@ -62,24 +62,24 @@ public abstract class GlowingTickMixin implements ItemFrameScheduledPacketAccess
         if (tick % 10 != 0) return;
         tick = tick % 10;
 
-        Set<ServerPlayerEntity> freshPlayersNearby = new HashSet<>(SFramesMod.getPlayersNearby((ItemFrameEntity) frame));
+        Set<ServerPlayer> freshPlayersNearby = new HashSet<>(SFramesMod.getPlayersNearby((ItemFrame) frame));
 
-        Set<ServerPlayerEntity> playersNearbyWithoutGlow = new HashSet<>(freshPlayersNearby);
+        Set<ServerPlayer> playersNearbyWithoutGlow = new HashSet<>(freshPlayersNearby);
         playersNearbyWithoutGlow.removeAll(playersNearby);
-        Set<ServerPlayerEntity> playersFarAway = new HashSet<>(playersNearby);
+        Set<ServerPlayer> playersFarAway = new HashSet<>(playersNearby);
         playersFarAway.removeAll(freshPlayersNearby);
-        Set<ServerPlayerEntity> difference = new HashSet<>(playersNearbyWithoutGlow);
+        Set<ServerPlayer> difference = new HashSet<>(playersNearbyWithoutGlow);
         difference.addAll(playersFarAway);
 
         if (!SFramesMod.CONFIG.getData().clientSideGlowing()) {
             // glowing serverside
-            frame.setGlowing(!freshPlayersNearby.isEmpty());
+            frame.setGlowingTag(!freshPlayersNearby.isEmpty());
         } else {
             // glowing clientside
-            for (ServerPlayerEntity player : difference) {
+            for (ServerPlayer player : difference) {
                 SFramesMod.sendPacket(
                         player,
-                        generateGlowPacket((ItemFrameEntity) frame, playersNearbyWithoutGlow.contains(player))
+                        generateGlowPacket((ItemFrame) frame, playersNearbyWithoutGlow.contains(player))
                 );
             }
         }

@@ -2,25 +2,26 @@ package net.just_s.sframes.mixin;
 
 import net.just_s.sframes.ItemFrameScheduledPacketAccess;
 import net.just_s.sframes.SFramesMod;
-import net.minecraft.component.DataComponentTypes;
-import net.minecraft.component.type.NbtComponent;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.EquipmentSlot;
-import net.minecraft.entity.damage.DamageSource;
-import net.minecraft.entity.decoration.ItemFrameEntity;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.network.packet.s2c.play.ParticleS2CPacket;
-import net.minecraft.particle.ParticleTypes;
-import net.minecraft.server.network.ServerPlayerEntity;
-import net.minecraft.server.world.ServerWorld;
-import net.minecraft.sound.SoundCategory;
-import net.minecraft.sound.SoundEvents;
-import net.minecraft.text.Text;
-import net.minecraft.util.ActionResult;
-import net.minecraft.util.Hand;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ClientboundLevelParticlesPacket;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.decoration.ItemFrame;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.CustomData;
+import net.minecraft.world.phys.Vec3;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -29,84 +30,84 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 
-@Mixin(ItemFrameEntity.class)
+@Mixin(ItemFrame.class)
 public class ItemFrameMixin {
-	@Inject(at = @At("HEAD"), method = "damage", cancellable = true)
-	private void sframes$onItemFrameDamageWithTool(ServerWorld world, DamageSource source, float amount, CallbackInfoReturnable<Boolean> cir) {
-		Entity attacker = source.getAttacker();
-		if (attacker == null || !attacker.isPlayer() || attacker.getEntityWorld().isClient()) return;
+	@Inject(at = @At("HEAD"), method = "hurtServer", cancellable = true)
+	private void sframes$onItemFrameDamageWithTool(ServerLevel level, DamageSource source, float damage, CallbackInfoReturnable<Boolean> cir) {
+		Entity attacker = source.getEntity();
+		if (attacker == null || !attacker.isAlwaysTicking() || attacker.level().isClientSide()) return;
 
-		ServerPlayerEntity player = (ServerPlayerEntity) attacker;
-		ItemStack itemStackInHand = player.getInventory().getStack(player.getInventory().getSelectedSlot());
+		ServerPlayer player = (ServerPlayer) attacker;
+		ItemStack itemStackInHand = player.getInventory().getItem(player.getInventory().getSelectedSlot());
 
-		if (itemStackInHand.isOf(Items.SHEARS) && this.applyShears(itemStackInHand, player)) {
+		if (itemStackInHand.is(Items.SHEARS) && this.applyShears(itemStackInHand, player)) {
 			cir.setReturnValue(true);
-		} else if (itemStackInHand.isOf(Items.LEATHER) && this.applyLeather(itemStackInHand, player)) {
+		} else if (itemStackInHand.is(Items.LEATHER) && this.applyLeather(itemStackInHand, player)) {
 			cir.setReturnValue(true);
 		}
 	}
 
 	@Inject(at = @At("RETURN"), method = "interact")
-	private void sframes$onPlacingItem(PlayerEntity player, Hand hand, CallbackInfoReturnable<ActionResult> cir) {
+	private void sframes$onPlacingItem(Player player, InteractionHand hand, Vec3 location, CallbackInfoReturnable<InteractionResult> cir) {
 		updateState();
 	}
 
-	@Inject(at = @At("RETURN"), method = "dropHeldStack")
-	private void sframes$onDroppingHoldingItem(ServerWorld world, Entity entity, boolean dropSelf, CallbackInfo ci) {
+	@Inject(at = @At("RETURN"), method = "dropItem(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/Entity;Z)V")
+	private void sframes$onDroppingHoldingItem(ServerLevel level, Entity causedBy, boolean withFrame, CallbackInfo ci) {
 		updateState();
 	}
 
-	@Inject(at = @At("TAIL"), method = "getAsItemStack", cancellable = true)
+	@Inject(at = @At("TAIL"), method = "getFrameItemStack", cancellable = true)
 	private void sframes$onDroppingAsItem(CallbackInfoReturnable<ItemStack> cir) {
 		// If players can't fix item frames with leather, we should drop vanilla frames
 		if (!SFramesMod.CONFIG.getData().fixWithLeather()) return;
 
-		ItemFrameEntity itemFrame = ((ItemFrameEntity)(Object)this);
+		ItemFrame itemFrame = ((ItemFrame)(Object)this);
 		if (!SFramesMod.isFrameInTeam(itemFrame)) return;
 
 		ItemStack item = cir.getReturnValue();
-		item.set(DataComponentTypes.ITEM_NAME, Text.of(SFramesMod.CONFIG.getData().invisibleItemFrameName()));
-		item.set(DataComponentTypes.ENCHANTMENT_GLINT_OVERRIDE, true);
+		item.set(DataComponents.ITEM_NAME, Component.literal(SFramesMod.CONFIG.getData().invisibleItemFrameName()));
+		item.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true);
 
-		NbtCompound nbt = new NbtCompound();
+		CompoundTag nbt = new CompoundTag();
 		nbt.putBoolean("invisibleframe", true);
-		item.set(DataComponentTypes.CUSTOM_DATA, NbtComponent.of(nbt));
+		item.set(DataComponents.CUSTOM_DATA, CustomData.of(nbt));
 
 		cir.setReturnValue(item);
 	}
 
 	@Unique
 	private void updateState() {
-		ItemFrameEntity itemFrame = ((ItemFrameEntity)(Object)this);
+		ItemFrame itemFrame = ((ItemFrame)(Object)this);
 		if (!SFramesMod.isFrameInTeam(itemFrame)) return;
 
-		itemFrame.setInvisible(!itemFrame.getHeldItemStack().isEmpty());
+		itemFrame.setInvisible(!itemFrame.getItem().isEmpty());
 
 		if (SFramesMod.CONFIG.getData().clientSideGlowing()) {
 			((ItemFrameScheduledPacketAccess)itemFrame).sframes$shedulePacket();
 		} else {
-			itemFrame.setGlowing(SFramesMod.shouldGlow(itemFrame));
+			itemFrame.setGlowingTag(SFramesMod.shouldGlow(itemFrame));
 		}
 	}
 
 	@Unique
-	private boolean applyShears(ItemStack itemStackInHand, ServerPlayerEntity player) {
-		ItemFrameEntity itemFrame = (ItemFrameEntity)(Object)this;
+	private boolean applyShears(ItemStack itemStackInHand, ServerPlayer player) {
+		ItemFrame itemFrame = (ItemFrame)(Object)this;
 
 		if (SFramesMod.isFrameInTeam(itemFrame)) return false;
 
 		SFramesMod.addFrameToTeam(itemFrame);
 
-		itemFrame.getEntityWorld().playSound(
+		itemFrame.level().playSound(
 				null,
-				itemFrame.getBlockPos(),
-				SoundEvents.ENTITY_SNOW_GOLEM_SHEAR,
-				SoundCategory.NEUTRAL,
+				itemFrame.getPos(),
+				SoundEvents.SNOW_GOLEM_SHEAR,
+				SoundSource.NEUTRAL,
 				1f,
 				1.5f
 		);
 
-		SFramesMod.sendPacket(player, new ParticleS2CPacket(
+		SFramesMod.sendPacket(player, new ClientboundLevelParticlesPacket(
 				ParticleTypes.CLOUD,
 				false,
 				true,
@@ -121,37 +122,37 @@ public class ItemFrameMixin {
 		));
 
 		if (SFramesMod.CONFIG.getData().doShearsBreak()) {
-			itemStackInHand.damage(1, player, EquipmentSlot.MAINHAND);
+			itemStackInHand.hurtAndBreak(1, player, EquipmentSlot.MAINHAND);
 		}
 
-		itemFrame.setGlowing(!SFramesMod.CONFIG.getData().clientSideGlowing() && SFramesMod.shouldGlow(itemFrame));
-		itemFrame.setInvisible(!itemFrame.getHeldItemStack().isEmpty());
+		itemFrame.setGlowingTag(!SFramesMod.CONFIG.getData().clientSideGlowing() && SFramesMod.shouldGlow(itemFrame));
+		itemFrame.setInvisible(!itemFrame.getItem().isEmpty());
 		SFramesMod.sendPackets(SFramesMod.getPlayersNearby(itemFrame), SFramesMod.generateGlowPacket(itemFrame, false));
 
 		return true;
 	}
 
 	@Unique
-	private boolean applyLeather(ItemStack itemStackInHand, ServerPlayerEntity player) {
-		ItemFrameEntity itemFrame = (ItemFrameEntity)(Object)this;
+	private boolean applyLeather(ItemStack itemStackInHand, ServerPlayer player) {
+		ItemFrame itemFrame = (ItemFrame)(Object)this;
 
 		if (!SFramesMod.CONFIG.getData().fixWithLeather()) return false;
 		if (!SFramesMod.isFrameInTeam(itemFrame)) return false;
 
 		SFramesMod.removeFrameFromTeam(itemFrame);
 
-		itemFrame.getEntityWorld().playSound(
+		itemFrame.level().playSound(
 				null,
-				itemFrame.getBlockPos(),
-				SoundEvents.ENTITY_ITEM_FRAME_PLACE,
-				SoundCategory.NEUTRAL,
+				itemFrame.getPos(),
+				SoundEvents.ITEM_FRAME_PLACE,
+				SoundSource.NEUTRAL,
 				1f,
 				1.5f
 		);
 
-		itemStackInHand.decrementUnlessCreative(1, player);
+		itemStackInHand.consume(1, player);
 
-		itemFrame.setGlowing(false);
+		itemFrame.setGlowingTag(false);
 		itemFrame.setInvisible(false);
 		SFramesMod.sendPackets(SFramesMod.getPlayersNearby(itemFrame), SFramesMod.generateGlowPacket(itemFrame, false));
 

@@ -1,45 +1,42 @@
 package net.just_s.sframes.mixin;
 
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import net.just_s.sframes.SFramesMod;
-import net.minecraft.component.DataComponentTypes;
-import net.minecraft.component.type.NbtComponent;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.EntityType;
-import net.minecraft.entity.decoration.AbstractDecorationEntity;
-import net.minecraft.entity.decoration.GlowItemFrameEntity;
-import net.minecraft.entity.decoration.ItemFrameEntity;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.item.DecorationItem;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.ItemUsageContext;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.util.ActionResult;
-import net.minecraft.world.World;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.decoration.ItemFrame;
+import net.minecraft.world.item.HangingEntityItem;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.CustomData;
+import net.minecraft.world.item.context.UseOnContext;
+import net.minecraft.world.level.Level;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-@Mixin(DecorationItem.class)
+@Mixin(HangingEntityItem.class)
 public class DecorationItemMixin {
     @Unique
-    private NbtCompound customData;
+    private CompoundTag customData;
 
-    @Inject(at = @At("HEAD"), method = "useOnBlock")
-    private void sframes$storeNbt(ItemUsageContext context, CallbackInfoReturnable<ActionResult> cir) {
-        ItemStack itemStack = context.getStack();
-        NbtComponent nbtComponent = itemStack.getOrDefault(DataComponentTypes.CUSTOM_DATA, NbtComponent.DEFAULT);
-        customData = nbtComponent.copyNbt();
+    @Inject(at = @At("HEAD"), method = "useOn")
+    private void sframes$storeNbt(UseOnContext context, CallbackInfoReturnable<InteractionResult> cir) {
+        ItemStack itemStack = context.getItemInHand();
+        CustomData nbtComponent = itemStack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY);
+        customData = nbtComponent.copyTag();
     }
 
-    @Redirect(at = @At(value = "INVOKE", target = "Lnet/minecraft/world/World;spawnEntity(Lnet/minecraft/entity/Entity;)Z"), method = "useOnBlock")
-    private boolean sframes$addFrameToTeamOnSpawn(World world, Entity abstractDecorationEntity) {
-        if (abstractDecorationEntity instanceof ItemFrameEntity && customData.getBoolean("invisibleframe").orElse(false)) {
-            SFramesMod.addFrameToTeam((ItemFrameEntity) abstractDecorationEntity);
+    @WrapOperation(at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/Level;addFreshEntity(Lnet/minecraft/world/entity/Entity;)Z"), method = "useOn")
+    private boolean sframes$addFrameToTeamOnSpawn(Level instance, Entity entity, Operation<Boolean> original) {
+        if (entity instanceof ItemFrame && customData.getBoolean("invisibleframe").orElse(false)) {
+            SFramesMod.addFrameToTeam((ItemFrame) entity);
         }
 
-        return world.spawnEntity(abstractDecorationEntity);
+        return original.call(instance, entity);
     }
 }

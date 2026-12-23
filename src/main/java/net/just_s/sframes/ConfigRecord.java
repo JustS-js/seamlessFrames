@@ -2,10 +2,10 @@ package net.just_s.sframes;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
-import net.minecraft.util.Formatting;
+import net.minecraft.world.scores.TeamColor;
 
 public record ConfigRecord(
-        Formatting baseColor,
+        TeamColor baseColor,
         int radiusOfGlowing,
         boolean clientSideGlowing,
         boolean doShearsBreak,
@@ -15,7 +15,7 @@ public record ConfigRecord(
 ) {
     public static final Codec<ConfigRecord> CODEC = RecordCodecBuilder.create(
             instance -> instance.group(
-                    Formatting.CODEC.fieldOf("baseColor").forGetter(ConfigRecord::baseColor),
+                    TeamColor.CODEC.fieldOf("baseColor").forGetter(ConfigRecord::baseColor),
                     Codec.INT.fieldOf("radiusOfGlowing").forGetter(ConfigRecord::radiusOfGlowing),
                     Codec.BOOL.fieldOf("clientSideGlowing").forGetter(ConfigRecord::clientSideGlowing),
                     Codec.BOOL.fieldOf("doShearsBreak").forGetter(ConfigRecord::doShearsBreak),
@@ -25,7 +25,7 @@ public record ConfigRecord(
             ).apply(instance, ConfigRecord::new)
     );
     public static final ConfigRecord DEFAULT = new ConfigRecord(
-            Formatting.WHITE,
+            TeamColor.WHITE,
             -1,
             true,
             true,

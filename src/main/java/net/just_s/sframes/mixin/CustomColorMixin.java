@@ -1,28 +1,30 @@
 package net.just_s.sframes.mixin;
 
 import net.just_s.sframes.SFramesMod;
-import net.minecraft.network.packet.s2c.play.TeamS2CPacket;
-import net.minecraft.scoreboard.Team;
-import net.minecraft.server.network.ServerPlayerEntity;
-import net.minecraft.server.world.ServerWorld;
-import net.minecraft.util.Formatting;
+import net.minecraft.network.protocol.game.ClientboundSetPlayerTeamPacket;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.scores.PlayerTeam;
+import net.minecraft.world.scores.TeamColor;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-@Mixin(ServerWorld.class)
+import java.util.Optional;
+
+@Mixin(ServerLevel.class)
 public class CustomColorMixin {
-    @Inject(at=@At("TAIL"), method = "onPlayerConnected")
-    private void sframes$sendInitialColorPacket(ServerPlayerEntity player, CallbackInfo ci) {
+    @Inject(at=@At("TAIL"), method = "addNewPlayer")
+    private void sframes$sendInitialColorPacket(ServerPlayer player, CallbackInfo ci) {
         if (!player.getAttachedOrElse(SFramesMod.HAS_COLOR_ATTACHMENT, false)) return;
 
-        Team team = SFramesMod.getTeam();
-        Formatting baseColor = team.getColor();
+        PlayerTeam team = SFramesMod.getTeam();
+        TeamColor baseColor = team.getColor().orElse(TeamColor.WHITE);
 
-        team.setColor(player.getAttachedOrElse(SFramesMod.COLOR_ATTACHMENT, SFramesMod.CONFIG.getData().baseColor()));
-        TeamS2CPacket packet = TeamS2CPacket.updateTeam(team, false);
-        team.setColor(baseColor);
+        team.setColor(Optional.of(player.getAttachedOrElse(SFramesMod.COLOR_ATTACHMENT, SFramesMod.CONFIG.getData().baseColor())));
+        ClientboundSetPlayerTeamPacket packet = ClientboundSetPlayerTeamPacket.createAddOrModifyPacket(team, false);
+        team.setColor(Optional.of(baseColor));
 
         SFramesMod.sendPacket(player, packet);
     }
